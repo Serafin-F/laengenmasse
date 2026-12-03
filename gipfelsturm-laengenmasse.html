@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gipfelsturm – Längenmaße umrechnen</title>
+<style>
+:root{--bg:#0f1d26;--panel:#182c38;--line:#2d4857;--ink:#eef5f7;--soft:#9db6c1;--acc:#ff5a36;--ok:#2fbf71;--ice:#bfe6f2}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Segoe UI",system-ui,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:0 16px}
+h1,h2,h3{margin:0;line-height:1.15;font-weight:800}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{cursor:default}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--ice);outline-offset:2px}
+header{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;padding-top:14px;padding-bottom:10px}
+header h1{font-size:24px;letter-spacing:.01em}
+header h1 small{display:block;font-size:14px;font-weight:600;color:var(--soft)}
+.tags{display:flex;flex-wrap:wrap;gap:8px}
+.tag{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:4px 12px;font-weight:700;font-size:15px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.btn{min-height:44px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:0 16px;font-weight:700}
+.btn:hover:not(:disabled){border-color:var(--ice)}
+.go{min-height:52px;border:0;background:var(--acc);color:#1a0b06;border-radius:8px;padding:0 24px;font-weight:800;font-size:18px}
+.go:disabled{opacity:.4}
+.mountain{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
+.climb .mountain{max-width:520px;margin:0 auto}
+.sec{font-size:21px;margin:26px 0 12px}
+.list{display:grid;gap:8px}
+.stage{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:14px;align-items:center;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+.stage:hover:not(:disabled){border-color:var(--acc)}
+.stage:disabled{opacity:.45}
+.stage .no{font-size:30px;font-weight:800;color:var(--ice);text-align:center}
+.stage b{display:block;font-size:18px}
+.stage span.d{display:block;color:var(--soft);font-size:15px}
+.medal{font-weight:800;font-size:14px;border-radius:6px;padding:3px 10px;white-space:nowrap;border:1px solid var(--line);color:var(--soft)}
+.m3{background:#f2c230;border-color:#f2c230;color:#2a1f00}.m2{background:#cfd8dc;border-color:#cfd8dc;color:#17252c}.m1{background:#c98550;border-color:#c98550;color:#2b1405}
+.blitz{margin-top:12px;border-color:var(--acc)}
+details{margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:0 16px}
+summary{cursor:pointer;font-weight:800;min-height:48px;display:flex;align-items:center}
+details>div{padding-bottom:14px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{border:1px solid var(--line);padding:6px 4px;text-align:center;font-size:15px;white-space:nowrap}
+th{color:var(--ice)}
+td.t{background:#ff5a3626}
+th.t{background:var(--acc);color:#1a0b06}
+td.name{text-align:left;color:var(--soft)}
+footer{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;color:var(--soft);font-size:15px;padding-top:24px;padding-bottom:32px}
+footer label{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+footer input{width:20px;height:20px;accent-color:var(--acc)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin:4px 0 10px}
+.bar h2{font-size:21px;flex:1 1 240px}
+.lives{color:var(--acc);letter-spacing:3px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:clamp(16px,3vw,28px);margin-top:12px;display:grid;gap:18px}
+.q{font-size:19px;font-weight:600;color:var(--soft)}
+.big{font-size:clamp(26px,5vw,42px);font-weight:800;line-height:1.25;font-variant-numeric:tabular-nums}
+.text{font-size:21px;font-weight:600;line-height:1.45;max-width:36em}
+.gap{color:var(--acc)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.row input{width:7.5em;min-height:56px;font-size:28px;font-weight:800;background:#0b161d;border:2px solid var(--line);border-radius:8px;padding:4px 12px}
+.row input:focus{border-color:var(--ice)}
+.unit{font-size:24px;font-weight:800;margin-right:8px}
+.cmp button{width:90px;min-height:68px;font-size:34px;font-weight:800;background:#0b161d;border:2px solid var(--line);border-radius:8px}
+.cmp button.right{background:var(--ok);color:#06210f;border-color:var(--ok)}
+.cmp button.wrong{opacity:.35;border-color:var(--acc)}
+.fb{border-radius:10px;padding:14px 16px;display:grid;gap:12px;border:1px solid var(--line)}
+.fb:empty{display:none}
+.fb.good{border-color:var(--ok);background:#2fbf7122}
+.fb.hint{border-color:#f2c230;background:#f2c2301c}
+.fb.bad{border-color:var(--acc);background:#ff5a361c}
+.fb .go{justify-self:start}
+.timebar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.timebar i{display:block;height:100%;background:var(--acc);width:100%}
+.end{text-align:center;padding:36px 0;display:grid;gap:16px;justify-items:center}
+.end h2{font-size:38px}
+.end .medal{font-size:20px;padding:8px 20px}
+.btns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+@media(max-width:560px){.stage{grid-template-columns:34px minmax(0,1fr);}.stage .medal{grid-column:2;justify-self:start}th,td{font-size:12px;padding:5px 2px}}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <h1>Gipfelsturm<small>Längenmaße umrechnen · 1. Klasse Mittelschule</small></h1>
+  <div class="tags"><span class="tag" id="alt"></span><button class="btn" id="snd"></button></div>
+</header>
+<main class="wrap" id="app"><noscript>Für dieses Spiel muss JavaScript aktiviert sein.</noscript></main>
+<script>
+const U={mm:1,cm:10,dm:100,m:1000,km:1000000};
+const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=ri(0,i);[a[i],a[j]]=[a[j],a[i]]}return a};
+const rnd=x=>Math.round(x*1e6)/1e6;
+const n=x=>{let [i,d]=String(rnd(x)).split('.');if(i.length>4)i=i.replace(/\B(?=(\d{3})+$)/g,' ');return d?i+','+d:i};
+const inU=(mm,u)=>n(mm/U[u]);
+const G_='<span class="gap">▢</span>';
+const big=s=>`<div class="big">${s}</div>`;
+const rel=(a,b)=>{const [B,S]=U[a]>U[b]?[a,b]:[b,a];return `1 ${B} = ${n(U[B]/U[S])} ${S}`};
+const way=(from,to)=>{const down=U[from]>U[to],f=down?U[from]/U[to]:U[to]/U[from],k=Math.round(Math.log10(f));
+  return `${rel(from,to)}. Von ${from} zu ${to} rechnest du ${down?'mal':'durch'} ${n(f)}, das Komma wandert ${k} ${k===1?'Stelle':'Stellen'} nach ${down?'rechts':'links'}.`};
+/* einfache Umrechnung: Menge in mm, von Einheit zu Einheit */
+const conv=(mm,from,to)=>({type:'one',html:big(`${inU(mm,from)} ${from} = ${G_} ${to}`),unit:to,ans:rnd(mm/U[to]),
+  hint:way(from,to),sol:`${inU(mm,from)} ${from} = <b>${inU(mm,to)} ${to}</b>. ${way(from,to)}`,table:[[`${inU(mm,from)} ${from}`,mm]],target:[to]});
+
+/* Etappe 1: Nachbareinheiten */
+const s1=()=>shuf(shuf([['m','dm'],['dm','cm'],['cm','mm'],['km','m'],['m','dm']]).flatMap(([a,b])=>{
+  const v=()=>a==='km'?ri(12,380):pick([ri(14,99),ri(101,980),ri(11,90)*10]);
+  return [conv(v()*U[a],a,b),conv(v()*U[a],b,a)]}));
+/* Etappe 2: Einheiten überspringen */
+const s2=()=>shuf(shuf([['m','cm'],['m','mm'],['dm','mm'],['km','dm'],['km','cm']]).flatMap(([a,b])=>{
+  const v=()=>a==='km'?ri(2,45):pick([ri(3,90),ri(101,750),ri(4,60)*10]);
+  return [conv(v()*U[a],a,b),conv(v()*U[a],b,a)]}));
+/* Etappe 3: gemischte Einheiten */
+const parts=list=>list.map(([v,u])=>`${n(v)} ${u}`).join(' ');
+const sum=list=>list.reduce((s,[v,u])=>s+v*U[u],0);
+const join=(list,to)=>{const mm=sum(list),txt=parts(list);return{type:'one',html:big(`${txt} = ${G_} ${to}`),unit:to,ans:rnd(mm/U[to]),
+  hint:`Rechne jeden Teil einzeln in ${to} um und addiere dann. Achte auf fehlende Stellen – dort gehört eine Null hin.`,
+  sol:list.map(([v,u])=>`${n(v*U[u]/U[to])} ${to}`).join(' + ')+` = <b>${inU(mm,to)} ${to}</b>`,table:[[txt,mm]],target:[to]}};
+const split=(a,A,b,B)=>{const mm=a*U[A]+b*U[B];return{type:'two',html:big(`${inU(mm,B)} ${B} = ${G_} ${A} ${G_} ${B}`),units:[A,B],ans:[a,b],
+  hint:`${rel(A,B)}. Wie viele ganze ${A} stecken in der Zahl? Der Rest bleibt in ${B}.`,
+  sol:`${inU(mm,B)} ${B} = <b>${a} ${A} ${b} ${B}</b>`,table:[[`${inU(mm,B)} ${B}`,mm]],target:[A,B]}};
+const s3=()=>shuf([
+  join([[ri(2,18),'km'],[ri(2,95),'m']],'m'), join([[ri(2,40),'m'],[ri(1,9),'cm']],'cm'),
+  join([[ri(2,25),'m'],[ri(2,90),'mm']],'mm'), join([[ri(2,9),'m'],[ri(1,9),'dm'],[ri(1,9),'mm']],'mm'),
+  join([[ri(2,9),'km'],[ri(2,90),'m']],'dm'), join([[ri(11,60),'dm'],[ri(1,9),'mm']],'mm'),
+  split(ri(2,30),'km',ri(3,95),'m'), split(ri(3,60),'m',ri(1,9),'cm'),
+  split(ri(12,80),'cm',ri(1,9),'mm'), split(ri(2,15),'m',ri(2,99),'mm')]);
+/* Etappe 4: Kommazahlen */
+const dec=(a,b,down)=>{const f=U[a]/U[b];let s;do{s=pick([ri(1,9),ri(11,99),ri(1,9)*f+ri(1,9),ri(f+1,f*30)])}while(s%f===0);return down?conv(s*U[b],a,b):conv(s*U[b],b,a)};
+const s4=()=>shuf([dec('m','cm',1),dec('km','m',1),dec('cm','mm',1),dec('m','mm',1),dec('dm','cm',1),dec('km','m',0),dec('m','cm',0),dec('cm','mm',0),dec('m','mm',0),dec('m','dm',0)]);
+/* Etappe 5: rechnen und vergleichen */
+const calc=(expr,mm,to,hint,steps)=>({type:'one',html:big(`${expr} = ${G_} ${to}`),unit:to,ans:rnd(mm/U[to]),hint,sol:`${steps} = <b>${inU(mm,to)} ${to}</b>`});
+const same=u=>`Wandle zuerst alles in dieselbe Einheit um (am besten in ${u}), dann rechne.`;
+const cmp=(A,B)=>{const f=U[A]/U[B],s=ri(2,60)*(f/10)+pick([0,0,f/100|0]),other=Math.max(1,s+pick([0,0,1,-1,f/10,-f/10,f/100*9|0]));
+  const L=s*U[B],R=other*U[B],ans=L<R?'<':L>R?'>':'=';
+  return{type:'cmp',html:`<div class="q">Welches Zeichen passt?</div>`+big(`${inU(L,A)} ${A} ${G_} ${inU(R,B)} ${B}`),ans,
+  hint:`Bring beide Längen auf ${B}. ${rel(A,B)}.`,sol:`${inU(L,A)} ${A} = ${inU(L,B)} ${B}, also <b>${inU(L,A)} ${A} ${ans.replace('<','&lt;').replace('>','&gt;')} ${inU(R,B)} ${B}</b>`}};
+const s5=()=>{const a=ri(105,480)*10,b=ri(15,95)*10,c=ri(6,12),d=ri(35,95),e=ri(11,39),k=pick([4,6,8,12]),p=pick([115,125,135,150,175,225]),q=pick([4,5,6,8]),t=pick([35,45,65,70,85]),r=ri(105,895),x=ri(12,88),y=ri(15,85);
+  return shuf([
+  calc(`${n(a/1000)} km + ${b} m`,(a+b)*1000,'m',same('m'),`${n(a)} m + ${b} m`),
+  calc(`${c} m − ${d} cm − ${e} dm`,c*1000-d*10-e*100,'cm',same('cm'),`${c*100} cm − ${d} cm − ${e*10} cm`),
+  calc(`${k} · ${n(p/100)} m`,k*p*10,'m',same('cm'),`${k} · ${p} cm = ${n(k*p)} cm`),
+  calc(`${n(q*t/100)} m : ${q}`,t*10,'cm',same('cm'),`${q*t} cm : ${q}`),
+  calc(`1 km − ${n(r/1000)} km`,(1000-r)*1000,'m',same('m'),`1000 m − ${r} m`),
+  calc(`${x} mm + ${y} cm + 2 dm`,x+y*10+200,'cm',same('mm'),`${x} mm + ${y*10} mm + 200 mm = ${n(x+y*10+200)} mm`),
+  cmp('m','cm'),cmp('km','m'),cmp('cm','mm'),cmp('m','mm')])};
+/* Etappe 6: Textaufgaben */
+const word=(text,ans,unit,hint,sol)=>({type:'one',html:`<div class="text">${text}</div>`,unit,ans:rnd(ans),hint,sol:`${sol} <b>${n(ans)} ${unit}</b>`});
+const s6=()=>{const w=pick([650,850,1150,1350,1750]),km=pick([2,2.4,3.2,4.8,6]),nB=ri(4,7),pB=pick([32,36,38,41]),sh=pick([[500,5],[200,2.4],[300,3.6],[400,4.8]]),st=pick([60,65,70,75]),sn=pick([2000,3000,4000,6000]),
+  map=pick([250,500,750]),md=pick([6,8,12,14]),ga=ri(18,32),gb=ri(110,170),gate=pick([120,150,180]),roll=pick([12,15,20]),piece=pick([35,45,65,85]),sp=pick([4,5,8]),dist=pick([2,3,6]);
+  return shuf([
+  word(`Jonas wohnt ${n(w)} m von der Schule entfernt. Er geht an 5 Tagen jeweils hin und zurück. Wie viele <b>Kilometer</b> sind das in einer Woche?`,w*10/1000,'km','Wie viele Wege sind es in einer Woche? Erst in Metern rechnen, dann in km umwandeln.',`10 · ${n(w)} m = ${n(w*10)} m =`),
+  word(`Eine Runde auf der Laufbahn ist 400 m lang. Wie viele Runden sind ${n(km)} km?`,km*1000/400,'Runden','Wandle die Kilometer in Meter um und teile durch die Rundenlänge.',`${n(km*1000)} m : 400 m =`),
+  word(`Ein Brett ist 3 m lang. Davon werden ${nB} Stücke zu je ${pB} cm abgesägt. Bei jedem Schnitt gehen zusätzlich 3 mm als Sägespäne verloren. Wie viele <b>Zentimeter</b> bleiben übrig?`,(3000-nB*(pB*10+3))/10,'cm','Rechne alles in mm: Brett, Stücke und Schnittverluste.',`3000 mm − ${nB} · ${pB*10} mm − ${nB} · 3 mm = ${n(3000-nB*(pB*10+3))} mm =`),
+  word(`Ein Stapel aus ${sh[0]} Blatt Papier ist ${n(sh[1])} cm hoch. Wie dick ist ein Blatt in <b>Millimetern</b>?`,sh[1]*10/sh[0],'mm','Wandle die Höhe zuerst in mm um und teile dann durch die Anzahl der Blätter.',`${n(sh[1]*10)} mm : ${sh[0]} =`),
+  word(`Ein Schritt von Amira ist ${st} cm lang. Wie viele <b>Kilometer</b> legt sie mit ${n(sn)} Schritten zurück?`,st*sn/100000,'km','Erst in cm multiplizieren, dann über Meter in km umrechnen.',`${n(sn)} · ${st} cm = ${n(st*sn)} cm = ${n(st*sn/100)} m =`),
+  word(`Auf einer Wanderkarte entspricht 1 cm in Wirklichkeit ${map} m. Zwei Hütten liegen auf der Karte ${md} cm auseinander. Wie viele <b>Kilometer</b> sind es wirklich?`,map*md/1000,'km','Jeder Zentimeter auf der Karte steht für die gleiche Strecke.',`${md} · ${map} m = ${n(md*map)} m =`),
+  word(`Ein rechteckiger Garten ist ${ga} m lang und ${gb} dm breit. Rundherum kommt ein Zaun, nur für das Tor bleiben ${gate} cm frei. Wie viele <b>Meter</b> Zaun braucht man?`,2*(ga+gb/10)-gate/100,'m','Umfang = 2 · (Länge + Breite). Bringe vorher alles in Meter.',`2 · (${ga} m + ${n(gb/10)} m) − ${n(gate/100)} m =`),
+  word(`Von einer ${roll}-m-Rolle Schnur werden möglichst viele Stücke zu je ${piece} cm abgeschnitten. Wie viele ganze Stücke sind das?`,Math.floor(roll*100/piece),'Stück','Wandle die Rolle in cm um. Nur ganze Stücke zählen.',`${n(roll*100)} cm : ${piece} cm, ganze Stücke:`),
+  word(`Eine Schnecke kriecht ${sp} mm in der Sekunde. Wie viele <b>Sekunden</b> braucht sie für ${dist} m?`,dist*1000/sp,'s','Wandle die Strecke in mm um.',`${n(dist*1000)} mm : ${sp} mm =`)]).slice(0,8)};
+
+const STAGES=[
+  ['Basislager','Nachbareinheiten mit großen Zahlen',s1],['Waldgrenze','Einheiten überspringen',s2],
+  ['Felswand','Gemischte Einheiten: 7 km 45 m',s3],['Gletscher','Umrechnen mit Kommazahlen',s4],
+  ['Grat','Mit Längen rechnen und vergleichen',s5],['Gipfel','Mehrschrittige Textaufgaben',s6]];
+const MED=['offen','Bronze','Silber','Gold'];
+
+const KEY='gipfelsturm-v1';
+let save={medal:[0,0,0,0,0,0],blitz:0,sound:true,free:false},G=null,timer=null;
+try{Object.assign(save,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
+const $=s=>document.querySelector(s),app=$('#app');
+const height=()=>800+save.medal.filter(m=>m).length*500;
+const hud=()=>{$('#alt').textContent=`Höhe: ${n(height())} m`;$('#snd').textContent=save.sound?'Ton an':'Ton aus'};
+let ac;const beep=f=>{if(!save.sound)return;try{ac=ac||new AudioContext();f.forEach((h,i)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.09;o.frequency.value=h;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.2);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.2)})}catch(e){}};
+
+/* Berg mit Route; p = 0..6 Etappen */
+const PTS=[[60,232],[190,205],[300,170],[420,178],[530,122],[640,96],[760,34]];
+const mountain=p=>{const i=Math.min(5,Math.floor(p)),t=p-i,x=PTS[i][0]+(PTS[i+1][0]-PTS[i][0])*t,y=PTS[i][1]+(PTS[i+1][1]-PTS[i][1])*t,route=PTS.map(q=>q.join(',')).join(' ');
+  return `<svg class="mountain" viewBox="0 0 860 250" role="img" aria-label="Kletterroute, ${Math.floor(p)} von 6 Etappen geschafft">
+  <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#1d4e73"/><stop offset="1" stop-color="#8cc4d6"/></linearGradient></defs>
+  <rect width="860" height="250" fill="url(#sky)"/>
+  <path d="M0 200L120 110 210 165 340 70 470 180 600 130 860 215V250H0Z" fill="#5d8597"/>
+  <path d="M0 250L190 197 300 160 420 168 530 112 640 86 760 24 860 120V250Z" fill="#243d49"/>
+  <path d="M760 24L860 120V250H790L800 130Z" fill="#162b35"/>
+  <path d="M760 24L710 49 728 56 744 48 757 70 772 55 790 66 801 63Z" fill="#fff"/><path d="M340 70L306 96 330 92 343 105 356 90 373 98Z" fill="#e6f3f7"/>
+  <polyline points="${route}" fill="none" stroke="#fff" stroke-width="2.5" stroke-dasharray="7 6" opacity=".8"/>
+  ${PTS.slice(1).map((q,k)=>`<circle cx="${q[0]}" cy="${q[1]}" r="11" fill="${k<Math.floor(p)?'#2fbf71':'#fff'}"/><text x="${q[0]}" y="${q[1]+4.5}" text-anchor="middle" font-size="13" font-weight="800" fill="#10222c">${k+1}</text>`).join('')}
+  <g transform="translate(${x} ${y})"><line y2="-34" stroke="#fff" stroke-width="2.5"/><path d="M0-34L24-27 0-19Z" fill="#ff5a36"/><circle r="6" fill="#ff5a36" stroke="#fff" stroke-width="2"/></g></svg>`};
+const COLS=[['km','km'],['','100 m'],['','10 m'],['m','m'],['dm','dm'],['cm','cm'],['mm','mm']];
+const IDX={km:0,m:3,dm:4,cm:5,mm:6};
+const table=(rows,target)=>`<div class="scroll"><table><tr><th></th>${COLS.map(c=>`<th class="${target.includes(c[0])?'t':''}">${c[1]}</th>`).join('')}</tr>${rows.map(([name,mm])=>{
+  const d=[Math.floor(mm/1e6),...String(Math.round(mm%1e6)).padStart(7,'0').slice(1).split('')].map(Number);
+  const nz=d.map((v,i)=>v?i:-1).filter(i=>i>=0),t=target.map(u=>IDX[u]),lo=Math.min(...nz,...t),hi=Math.max(...nz,...t);
+  return `<tr><td class="name">${name}</td>${d.map((v,i)=>`<td class="${t.includes(i)?'t':''}">${i>=lo&&i<=hi?v:''}</td>`).join('')}</tr>`}).join('')}</table></div>`;
+const help=()=>`<details><summary>Spickzettel: Umrechnungszahlen und Stellenwerttafel</summary><div>
+  <p><b>km</b> · 1000 → <b>m</b> · 10 → <b>dm</b> · 10 → <b>cm</b> · 10 → <b>mm</b><br>Zur kleineren Einheit: mal. Zur größeren Einheit: durch.</p>
+  ${table([['3,045 km',3045000],['7,08 m',7080]],[])}<p>In der Tafel steht das Komma immer rechts neben der Spalte der gefragten Einheit.</p></div></details>`;
+
+const home=()=>{clearInterval(timer);G=null;const done=save.medal.filter(m=>m).length;
+  app.innerHTML=`${mountain(done)}
+  <h2 class="sec">${done===6?'Gipfel erreicht! Schaffst du überall Gold?':'Deine Route zum Gipfel'}</h2>
+  <p>Pro Etappe hast du <b>3 Leben</b>. Beim dritten Fehler beginnt die Etappe von vorne. Ohne Fehler gibt es Gold, mit einem Silber, mit zwei Bronze. Schnelle Antworten bringen mehr Punkte.</p>
+  <div class="list">${STAGES.map((s,i)=>`<button class="stage" data-s="${i}" ${i===0||save.free||save.medal[i-1]?'':'disabled'}><span class="no">${i+1}</span><span><b>${s[0]}</b><span class="d">${s[1]}</span></span><span class="medal m${save.medal[i]}">${MED[save.medal[i]]}</span></button>`).join('')}
+  <button class="stage blitz" data-s="blitz"><span class="no">⚡</span><span><b>Blitzrunde: 90 Sekunden</b><span class="d">So viele Umrechnungen wie möglich. Fehler kosten 5 Sekunden.</span></span><span class="medal">Rekord: ${save.blitz}</span></button></div>
+  ${help()}
+  <footer><label><input type="checkbox" id="free" ${save.free?'checked':''}> Alle Etappen freischalten (Lehrkraft)</label><button class="btn" id="reset">Fortschritt löschen</button></footer>`;
+  hud();window.scrollTo(0,0)};
+
+const blitzQ=()=>pick(pick([s1,s2,s3,s4])());
+const start=s=>{clearInterval(timer);const blitz=s==='blitz';G={s,blitz,qs:blitz?[blitzQ()]:STAGES[s][2](),i:0,lives:3,pts:0,combo:0,tries:0,locked:false,right:0,end:blitz?Date.now()+90000:0};
+  show();if(blitz)timer=setInterval(()=>{const left=(G.end-Date.now())/1000;if(left<=0)return finishBlitz();const b=$('#time');if(b){b.style.width=Math.min(100,left/.9)+'%';$('#sec').textContent=Math.ceil(left)+' s'}},200)};
+const status=()=>`${G.blitz?`<span class="tag" id="sec">${Math.max(0,Math.ceil((G.end-Date.now())/1000))} s</span><span class="tag">Richtig: ${G.right}</span>`:`<span class="tag">Aufgabe ${G.i+1} / ${G.qs.length}</span><span class="tag lives" aria-label="${G.lives} Leben">${'♥'.repeat(G.lives)}${'♡'.repeat(3-G.lives)}</span><span class="tag">${n(G.pts)} Punkte</span>`}`;
+const show=()=>{const q=G.qs[G.i];G.tries=0;G.locked=false;G.t0=Date.now();
+  const inp=(id,label)=>`<input id="${id}" inputmode="decimal" autocomplete="off" aria-label="${label}">`;
+  const answer=q.type==='cmp'?`<div class="row cmp">${['<','=','>'].map(c=>`<button data-c="${c}">${c.replace('<','&lt;').replace('>','&gt;')}</button>`).join('')}</div>`
+    :`<form class="row" id="f">${q.type==='two'?inp('a','Antwort '+q.units[0])+`<span class="unit">${q.units[0]}</span>`+inp('b','Antwort '+q.units[1])+`<span class="unit">${q.units[1]}</span>`:inp('a','Antwort')+`<span class="unit">${q.unit}</span>`}<button class="go">Prüfen</button></form>`;
+  app.innerHTML=`<div class="bar"><button class="btn" id="back">← Übersicht</button><h2>${G.blitz?'Blitzrunde':`Etappe ${G.s+1}: ${STAGES[G.s][0]}`}</h2><div class="tags" id="st">${status()}</div></div>
+  ${G.blitz?`<div class="timebar"><i id="time" style="width:${Math.min(100,(G.end-Date.now())/900)}%"></i></div>`:`<div class="climb">${mountain(G.s+G.i/G.qs.length)}</div>`}
+  <div class="card">${q.html}${answer}<div class="fb" id="fb" aria-live="polite"></div></div>${G.blitz?'':help()}`;
+  const a=$('#a');if(a)a.focus({preventScroll:true})};
+const feedback=(cls,html,button,id)=>{const f=$('#fb');f.className='fb '+cls;f.innerHTML=`<div>${html}</div>${button?`<button class="go" id="${id}">${button}</button>`:''}`;if(button)$('#'+id).focus()};
+const lock=()=>{G.locked=true;app.querySelectorAll('.card input,.card form button,.cmp button').forEach(e=>e.disabled=true)};
+const solution=q=>q.sol+(q.table?table(q.table,q.target):'');
+const judge=ok=>{const q=G.qs[G.i];if(G.locked)return;
+  if(q.type==='cmp'&&ok)$(`[data-c="${q.ans}"]`).classList.add('right');
+  if(G.blitz){lock();if(ok){G.right++;beep([660,880]);advanceBlitz()}else{G.end-=5000;beep([200]);feedback('bad',solution(q),'Weiter','bnext')}$('#st').innerHTML=status();return}
+  if(ok){lock();let p=40;if(!G.tries){G.combo++;const sec=(Date.now()-G.t0)/1000;p=100+Math.max(0,Math.round(50-sec*2))+Math.min(50,(G.combo-1)*10)}
+    G.pts+=p;beep([660,880]);feedback('good',`<b>Richtig! +${p} Punkte</b>${G.combo>2&&!G.tries?` · Serie: ${G.combo}`:''}`,'Weiter','next')}
+  else{beep([220,180]);G.combo=0;G.tries++;
+    if(G.tries===1){G.lives--;
+      if(G.lives===0){lock();feedback('bad',`<b>Keine Leben mehr.</b> Sieh dir die Lösung an und versuch die Etappe noch einmal.<br>${solution(q)}`,'Etappe neu starten','retry')}
+      else{feedback('hint',`<b>Noch nicht richtig – ein Versuch bleibt.</b><br>${q.hint}`);const a=$('#a');if(a){a.focus();a.select()}}}
+    else{lock();feedback('bad',`<b>Lösung:</b> ${solution(q)}`,'Weiter','next')}}
+  $('#st').innerHTML=status()};
+const advanceBlitz=()=>{G.qs=[blitzQ()];G.i=0;show()};
+const next=()=>{G.i++;G.i<G.qs.length?show():finish()};
+const end=(title,body,buttons)=>{app.innerHTML=`${mountain(save.medal.filter(m=>m).length)}<div class="end"><h2>${title}</h2>${body}<div class="btns">${buttons}</div></div>`;hud();window.scrollTo(0,0)};
+const finish=()=>{const m=G.lives,s=G.s;save.medal[s]=Math.max(save.medal[s],m);store();beep([523,659,784,1047]);
+  end(s===5?'Gipfel erreicht!':`${STAGES[s][0]} geschafft!`,`<span class="medal m${m}">${MED[m]}</span><p>${n(G.pts)} Punkte · ${3-m} Fehler</p>`,
+  `${s<5?'<button class="go" id="nextstage">Nächste Etappe →</button>':''}<button class="btn" id="retry">Noch einmal</button><button class="btn" id="back">Übersicht</button>`)};
+const finishBlitz=()=>{clearInterval(timer);const r=G.right,rec=r>save.blitz;if(rec)save.blitz=r;store();G.locked=true;
+  end('Zeit abgelaufen!',`<p><b>${r}</b> richtige Umrechnungen${rec?' – neuer Rekord!':` · Rekord: ${save.blitz}`}</p>`,'<button class="go" id="retry">Noch einmal</button><button class="btn" id="back">Übersicht</button>')};
+
+const parse=s=>{s=s.replace(/\s/g,'');if(/^\d{1,3}(\.\d{3}){2,}$/.test(s))s=s.replace(/\./g,'');s=s.replace(',','.');return /^\d*\.?\d+\.?$/.test(s)?parseFloat(s):NaN};
+const eq=(a,b)=>Math.abs(a-b)<1e-7;
+app.addEventListener('submit',e=>{e.preventDefault();if(G.locked)return;const q=G.qs[G.i],a=parse($('#a').value);
+  if(isNaN(a))return $('#a').focus();
+  if(q.type==='two'){const b=parse($('#b').value);if(isNaN(b))return $('#b').focus();return judge(eq(a,q.ans[0])&&eq(b,q.ans[1]))}
+  judge(eq(a,q.ans))});
+app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
+  if(b.dataset.s!==undefined)return start(b.dataset.s==='blitz'?'blitz':+b.dataset.s);
+  if(b.dataset.c){const ok=b.dataset.c===G.qs[G.i].ans;if(!ok){b.classList.add('wrong');b.disabled=true}return judge(ok)}
+  if(b.id==='back')return home();
+  if(b.id==='next')return next();
+  if(b.id==='bnext')return advanceBlitz();
+  if(b.id==='retry')return start(G.s);
+  if(b.id==='nextstage')return start(G.s+1);
+  if(b.id==='reset'){if(b.dataset.sure){save.medal=[0,0,0,0,0,0];save.blitz=0;store();return home()}b.dataset.sure=1;b.textContent='Wirklich löschen? Nochmal klicken'}});
+app.addEventListener('change',e=>{if(e.target.id==='free'){save.free=e.target.checked;store();home()}});
+$('#snd').onclick=()=>{save.sound=!save.sound;store();hud()};
+home();
+</script>
+</body>
+</html>
