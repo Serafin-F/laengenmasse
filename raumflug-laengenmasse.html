@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Raumflug – Längenmaße umrechnen</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#070b1a;color:#eef2ff;font:16px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #7ee8ff;outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+.screen{position:fixed;inset:0;overflow:auto;padding:max(16px,env(safe-area-inset-top)) 16px 24px;z-index:2}
+.screen[hidden],#hud[hidden]{display:none}
+.box{max-width:680px;margin:0 auto}
+.dim{background:#070b1ae6;display:flex}
+.dim .box{margin:auto;text-align:center;display:grid;gap:14px;justify-items:center}
+h1{font-size:clamp(30px,7vw,46px);line-height:1.05}
+h2{font-size:clamp(24px,5vw,34px);line-height:1.15}
+.sub{color:#a9b4dc;margin:6px 0 14px}
+.list{display:grid;gap:8px;margin:14px 0}
+.lvl{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;background:#141b38e8;border:1px solid #34407a;border-radius:12px;padding:11px 14px;min-height:64px}
+.lvl:hover:not(:disabled){border-color:#7ee8ff}
+.lvl .no{font-size:26px;font-weight:800;color:#7ee8ff;text-align:center}
+.lvl b{display:block;font-size:17px}
+.lvl small{color:#a9b4dc;font-size:14px}
+.lvl em{font-style:normal;font-weight:800;font-size:13px;white-space:nowrap;border-radius:6px;padding:3px 9px;border:1px solid #34407a;color:#a9b4dc}
+.lvl em.m3{background:#f4c531;color:#2b2000}.lvl em.m2{background:#d3dbe4;color:#172033}.lvl em.m1{background:#d08a55;color:#2b1405}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{min-height:48px;padding:0 18px;border-radius:10px;border:1px solid #4a58a0;background:#141b38;font-weight:700}
+.btn.on{background:#7ee8ff;border-color:#7ee8ff;color:#05202a}
+.go{min-height:56px;padding:0 30px;border-radius:12px;border:0;background:#7ee8ff;color:#05202a;font-weight:800;font-size:19px}
+#hud{position:fixed;left:0;right:0;top:0;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:max(8px,env(safe-area-inset-top)) 10px 8px;pointer-events:none;font-weight:800;font-variant-numeric:tabular-nums}
+#hud span{background:#141b38d9;border-radius:8px;padding:6px 10px;white-space:nowrap}
+#hud button{pointer-events:auto;min-height:44px;min-width:52px}
+#shield{color:#7ee8ff;letter-spacing:3px}
+.eq{font-size:clamp(22px,5.5vw,32px);font-weight:800;background:#141b38;border:2px solid #34407a;border-radius:12px;padding:12px 18px}
+.bad{color:#ff8a8a}.good{color:#7dffa8}
+ul{list-style:none;display:grid;gap:4px;font-size:16px;color:#cdd5f5;max-height:28vh;overflow:auto;width:100%}
+label{display:flex;gap:8px;align-items:center;min-height:44px;color:#a9b4dc;font-size:15px;margin-top:10px}
+label input{width:20px;height:20px}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Spielfeld"></canvas>
+<div id="hud" hidden>
+  <span id="lv"></span><span id="shield"></span><span id="score"></span><button class="btn" id="pause" aria-label="Pause">II</button>
+</div>
+<div class="screen" id="ui"></div>
+<script>
+/* ===== Aufgabenlogik ===== */
+const U={mm:1,cm:10,dm:100,m:1000,km:1000000};
+const UN=Object.keys(U);
+const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=ri(0,i);[a[i],a[j]]=[a[j],a[i]]}return a};
+const rnd=x=>Math.round(x*1e6)/1e6;
+const n=x=>{let [i,d]=String(rnd(x)).split('.');if(i.length>4)i=i.replace(/\B(?=(\d{3})+$)/g,' ');return d?i+','+d:i};
+const decimals=x=>(String(rnd(x)).split('.')[1]||'').length;
+const single=(mm,u)=>({text:`${n(mm/U[u])} ${u}`,mm:rnd(mm),u,v:rnd(mm/U[u])});
+const mixed=(a,A,b,B)=>({text:`${n(a)} ${A} ${n(b)} ${B}`,mm:a*U[A]+b*U[B],mix:[a,A,b,B]});
+/* alle Einzel-Schreibweisen mit sinnvoller Zahl */
+const forms=(mm,units,maxDec)=>units.map(u=>single(mm,u)).filter(f=>f.v>=0.001&&f.v<=999999&&decimals(f.v)<=maxDec&&Math.abs(f.v*U[f.u]-mm)<1e-6);
+
+/* Level 1 beginnt mit 10 cm = 1 dm und wird dann langsam schwerer */
+const task1=(h=99)=>{
+  if(h===0)return {target:single(100,'cm'),right:[single(100,'dm')],maxDec:0};
+  const pairs=[['dm','cm'],['cm','mm'],['m','dm']];if(h>=8)pairs.push(['km','m']);
+  const [A,B]=pick(pairs),count=h<8?ri(1,9):pick([ri(10,60),ri(2,9)*10,ri(2,9)]),mm=count*U[A];
+  const [t,c]=h<4||Math.random()<.5?[B,A]:[A,B];
+  return {target:single(mm,t),right:[single(mm,c)],maxDec:0}};
+const task2=()=>{const [A,B]=pick([['m','cm'],['m','mm'],['dm','mm'],['km','dm'],['km','cm'],['km','m']]);
+  const mm=(A==='km'?ri(2,9):pick([ri(2,30),ri(3,9)*10,ri(101,250)]))*U[A];
+  const t=pick([A,B]);let right=forms(mm,UN.filter(u=>u!==t),0).filter(f=>Math.abs(UN.indexOf(f.u)-UN.indexOf(t))>1);
+  if(!right.length)right=forms(mm,[t===A?B:A],0);
+  return {target:single(mm,t),right,maxDec:0}};
+const task3=()=>{const [A,B]=pick([['m','cm'],['km','m'],['cm','mm'],['m','mm'],['dm','mm']]);
+  const f=U[A]/U[B],a=ri(2,A==='km'?9:19),b=pick([ri(1,9),ri(1,Math.min(99,f-1)),f>=1000?ri(1,9)*10:ri(1,9)]);
+  const m=mixed(a,A,b,B),one=forms(m.mm,UN,3).filter(x=>x.v>=1);
+  return Math.random()<.65?{target:m,right:forms(m.mm,[B],0).concat(shuf(one.filter(x=>x.u!==B)).slice(0,1)),maxDec:3}
+    :{target:single(m.mm,B),right:[m,...forms(m.mm,[A],3)],maxDec:3}};
+const task4=()=>{const [A,B]=pick([['m','cm'],['km','m'],['cm','mm'],['m','mm'],['dm','cm'],['m','dm']]);
+  const f=U[A]/U[B];let s;do{s=pick([ri(1,9),ri(11,99),ri(1,9)*f+ri(1,9),ri(f+1,f*20)])}while(s%f===0);
+  const mm=s*U[B],t=pick([A,B]),all=forms(mm,UN,3).filter(x=>x.u!==t&&x.v<=99999);
+  const pref=all.filter(x=>x.u===(t===A?B:A));
+  return {target:single(mm,t),right:pref.concat(shuf(all.filter(x=>!pref.includes(x))).slice(0,1)),maxDec:3}};
+/* alle Einheiten gemischt: große Sprünge, mehrteilige Längen, Nullen-Fallen */
+const task5=()=>{const kind=ri(1,4);let target,mm;
+  if(kind===1){const a=ri(2,9),b=ri(1,9),c=ri(1,9);mm=a*1000+b*100+c;target={text:`${a} m ${b} dm ${c} mm`,mm}}
+  else if(kind===2){target=mixed(ri(2,9),'km',pick([ri(1,9),ri(1,9)*10]),'m');mm=target.mm}
+  else if(kind===3){target=mixed(ri(2,20),'m',pick([ri(1,9),ri(1,9)*10]),'mm');mm=target.mm}
+  else{mm=pick([ri(1,9),ri(11,99),ri(101,999)])*pick([10,100]);target=single(mm,pick(['m','dm']))}
+  const right=shuf(forms(mm,UN,3).filter(f=>f.u!==target.u&&f.v>=0.01&&f.v<=99999)).slice(0,3);
+  return {target,right,maxDec:3}};
+/* falsche Meteoriten: typische Umrechnungsfehler */
+const wrongFor=task=>{for(let i=0;i<60;i++){
+  const base=pick(task.right);let w;
+  if(base.mix){const [a,A,b,B]=base.mix,f=U[A]/U[B];const nb=pick([b*10,b/10,b*100,b+1]);
+    if(!Number.isInteger(nb)||nb<1||nb>=f||nb===b)continue;w=mixed(a,A,nb,B)}
+  else{const s=String(base.v),opts=[base.v*10,base.v/10,base.v*100,base.v/100,base.v+1];
+    if(s.length>1){opts.push(+(s.slice(0,1)+'0'+s.slice(1)));if(s.includes('0'))opts.push(+s.replace('0',''))}
+    if(task.target.v!==undefined)opts.push(task.target.v);
+    const v=rnd(pick(opts));if(!(v>=0.001&&v<=9999999)||decimals(v)>task.maxDec)continue;w=single(v*U[base.u],base.u)}
+  if(Math.abs(w.mm-task.target.mm)>1e-4&&w.text!==task.target.text)return w}
+  const u=pick(task.right).u||'mm';return single(task.target.mm+U[u],u)};
+
+const LEVELS=[
+  {name:'Mondbahn',desc:'Nachbareinheiten: 10 cm = 1 dm',gen:task1,fall:9},
+  {name:'Asteroidengürtel',desc:'Einheiten überspringen',gen:task2,fall:9},
+  {name:'Ringplanet',desc:'Gemischte Einheiten: 7 km 45 m',gen:task3,fall:9.5},
+  {name:'Nebelfeld',desc:'Kommazahlen',gen:task4,fall:9.5},
+  {name:'Sternensturm',desc:'Alle Einheiten gemischt, mit Nullen-Fallen',gen:task5,fall:10.5},
+  {name:'Unendliches All',desc:'Alles gemischt, immer schneller, kein Ende',gen:()=>pick([task2,task3,task4,task4,task5,task5])(),fall:9,endless:true}];
+const GOAL=15;
+
+/* ===== Speicher & Ton ===== */
+const KEY='raumflug-v1';
+const save={medal:[0,0,0,0,0],best:0,sound:true,free:false,tempo:1};
+try{Object.assign(save,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
+let ac;const beep=(fs,type='sine')=>{if(!save.sound)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();fs.forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.08;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.18);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.2)})}catch(e){}};
+
+/* ===== Spielfeld ===== */
+const $=s=>document.querySelector(s),cv=$('#c'),x=cv.getContext('2d'),ui=$('#ui');
+let W=0,H=0,stars=[],G=null,state='menu',keys={},last=0;
+const resize=()=>{const d=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;x.setTransform(d,0,0,d,0,0);
+  stars=Array.from({length:Math.round(W*H/6000)},()=>({x:Math.random()*W,y:Math.random()*H,z:Math.random()}));
+  if(G){G.ship=Math.min(G.ship,W);G.aim=Math.min(G.aim,W);G.rocks=[]}};
+addEventListener('resize',resize);
+const lanes=()=>W<620?3:4;
+const radius=()=>Math.max(46,Math.min(80,W/lanes()*.49,H*.11));
+const shipY=()=>H-Math.max(96,H*.14);
+
+const newTask=()=>{let t,k=0;do{t=LEVELS[G.l].gen(G.hits)}while(G.task&&t.target.text===G.task.target.text&&k++<20);
+  G.task=t;G.need=2;G.retry=null;G.misses=0;G.rocks=[];G.intro=2.4;G.sinceRight=0};
+const start=l=>{G={l,shield:3,score:0,hits:0,combo:0,ship:W/2,aim:W/2,rocks:[],parts:[],mist:[],spawn:0,flash:0,msg:null,task:null,lastLane:-1};
+  resize();newTask();state='play';ui.hidden=true;$('#hud').hidden=false;hud();beep([330,440,660])};
+const hud=()=>{const L=LEVELS[G.l];$('#lv').textContent=L.endless?'Level 6 ∞':`Level ${G.l+1} · ${G.hits}/${GOAL}`;$('#shield').textContent='◆'.repeat(G.shield)+'◇'.repeat(3-G.shield);$('#score').textContent=n(G.score)+' P'};
+const speedUp=()=>LEVELS[G.l].endless?1+Math.min(.8,G.hits*.018):1+Math.min(G.hits,GOAL)*.008;
+const spawn=()=>{const r=radius(),ln=lanes();let lane;do{lane=ri(0,ln-1)}while(lane===G.lastLane);G.lastLane=lane;
+  const good=G.retry?G.sinceRight>=1:G.sinceRight>=2||Math.random()<.38;G.sinceRight=good?0:G.sinceRight+1;
+  const f=good?G.retry||pick(G.task.right):wrongFor(G.task);
+  G.rocks.push({x:(lane+.5)*W/ln,y:-r,r,f,good,rot:Math.random()*6,spin:(Math.random()-.5)*.5,shape:Array.from({length:12},()=>.88+Math.random()*.17)})};
+const burst=(px,py,col)=>{for(let i=0;i<26;i++){const a=Math.random()*6.3,s=60+Math.random()*240;G.parts.push({x:px,y:py,vx:Math.cos(a)*s,vy:Math.sin(a)*s,t:.7,col})}};
+const explain=(rock)=>{const T=G.task.target,f=rock.f;
+  const lhs=T.text;
+  const truth=f.u?`${n(T.mm/U[f.u])} ${f.u}`:(()=>{const [,A,,B]=f.mix,fa=U[A]/U[B],tot=T.mm/U[B];return Number.isInteger(rnd(tot))?`${n(Math.floor(tot/fa))} ${A} ${n(rnd(tot%fa))} ${B}`:`${n(T.mm/U[B])} ${B}`})();
+  return {lhs,truth,shown:f.text}};
+const hit=rock=>{
+  if(rock.good){G.hits++;G.combo++;G.need--;const p=G.misses?Math.max(20,100-G.misses*30):100+Math.min(G.combo-1,10)*20;G.misses=0;G.retry=null;G.score+=p;burst(rock.x,rock.y,'#7dffa8');beep([660,990]);
+    G.msg={t:1.3,text:`+${p}  ${rock.f.text} ✓`,col:'#7dffa8'};
+    const L=LEVELS[G.l];
+    if(L.endless&&G.hits%12===0&&G.shield<3){G.shield++;G.msg={t:1.8,text:'Schild repariert ◆',col:'#7ee8ff'}}
+    if(!L.endless&&G.hits>=GOAL){hud();return finish(true)}
+    if(G.need<=0)newTask()}
+  else{G.shield--;G.combo=0;G.flash=.5;burst(rock.x,rock.y,'#ff6b6b');beep([200,140],'sawtooth');const e=explain(rock);
+    G.mist.push(`${e.lhs} = ${e.truth}, nicht ${e.shown}`);state='explain';
+    G.rocks=G.rocks.filter(o=>o.y<shipY()-H*.4&&o!==rock);
+    overlay(`<h2 class="bad">Falscher Meteorit!</h2><p>Du bist durch <b>${e.shown}</b> geflogen.</p><div class="eq">${e.lhs} = <span class="good">${e.truth}</span></div><button class="go" id="${G.shield?'resume':'over'}">${G.shield?'Weiterfliegen':'Zur Auswertung'}</button>`)}
+  hud()};
+const overlay=html=>{ui.className='screen dim';ui.innerHTML=`<div class="box">${html}</div>`;ui.hidden=false;const b=ui.querySelector('.go');if(b)setTimeout(()=>{if(b.isConnected)b.focus()},400)};
+const resume=()=>{state='play';ui.hidden=true;keys={};G.intro=Math.max(G.intro,1)};
+const finish=won=>{state='end';const l=G.l,L=LEVELS[l];let head,body;
+  if(L.endless){const rec=G.score>save.best;if(rec)save.best=G.score;head=rec?'Neuer Rekord!':'Raumschiff zerstört';body=`<p><b>${n(G.score)}</b> Punkte · ${G.hits} richtige Meteoriten<br>Rekord: ${n(save.best)}</p>`}
+  else if(won){save.medal[l]=Math.max(save.medal[l],G.shield);head=`${L.name} geschafft!`;body=`<p><b>${['','Bronze','Silber','Gold'][G.shield]}</b> · ${n(G.score)} Punkte</p>`;beep([523,659,784,1047])}
+  else{head='Raumschiff zerstört';body=`<p>${G.hits} von ${GOAL} richtigen Meteoriten. Versuch es noch einmal!</p>`}
+  store();overlay(`<h2>${head}</h2>${body}${G.mist.length?`<p>Das waren deine Fehler:</p><ul>${G.mist.slice(-6).map(m=>`<li>${m}</li>`).join('')}</ul>`:'<p class="good">Ohne einen Fehler!</p>'}
+  ${won&&l<5?'<button class="go" id="nextlv">Nächstes Level</button>':'<button class="go" id="again">Nochmal fliegen</button>'}<div class="row">${won&&l<5?'<button class="btn" id="again">Nochmal</button>':''}<button class="btn" id="menu">Übersicht</button></div>`)};
+const menu=()=>{state='menu';G=null;$('#hud').hidden=true;ui.className='screen';ui.hidden=false;
+  const open=i=>i===0||save.free||save.medal[i-1]>0;
+  ui.innerHTML=`<div class="box"><h1>Raumflug</h1><p class="sub">Längenmaße umrechnen</p>
+  <p>Auf deinem Raumschiff steht eine Länge. Flieg durch die Meteoriten, die <b class="good">gleich lang</b> sind, und weiche allen anderen aus. Verpasst du einen richtigen, kommt er wieder, bringt aber weniger Punkte. Du hast 3 Schilde.<br>Steuern: mit dem Finger oder der Maus ziehen, oder mit den Pfeiltasten.</p>
+  <div class="list">${LEVELS.map((L,i)=>`<button class="lvl" data-l="${i}" ${open(i)?'':'disabled'}><span class="no">${L.endless?'∞':i+1}</span><span><b>${L.name}</b><small>${L.desc}</small></span>${L.endless?`<em>Rekord ${n(save.best)}</em>`:`<em class="m${save.medal[i]}">${['offen','Bronze','Silber','Gold'][save.medal[i]]}</em>`}</button>`).join('')}</div>
+  <div class="row"><span>Tempo:</span>${[[.75,'gemütlich'],[1,'normal'],[1.35,'schnell']].map(([v,t])=>`<button class="btn${save.tempo===v?' on':''}" data-t="${v}">${t}</button>`).join('')}<button class="btn" id="snd">${save.sound?'Ton an':'Ton aus'}</button></div>
+  <label><input type="checkbox" id="free" ${save.free?'checked':''}> Alle Level freischalten (Lehrkraft)</label><div class="row"><button class="btn" id="reset">Fortschritt löschen</button></div></div>`};
+const pause=()=>{if(state!=='play')return;state='pause';overlay('<h2>Pause</h2><button class="go" id="resume">Weiterfliegen</button><button class="btn" id="menu">Übersicht</button>')};
+
+ui.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
+  if(b.dataset.l)return start(+b.dataset.l);
+  if(b.dataset.t){save.tempo=+b.dataset.t;store();return menu()}
+  if(b.id==='snd'){save.sound=!save.sound;store();return menu()}
+  if(b.id==='resume')return resume();
+  if(b.id==='over')return finish(false);
+  if(b.id==='again')return start(G.l);
+  if(b.id==='nextlv')return start(G.l+1);
+  if(b.id==='menu')return menu();
+  if(b.id==='reset'){if(b.dataset.sure){save.medal=[0,0,0,0,0];save.best=0;store();return menu()}b.dataset.sure=1;b.textContent='Wirklich löschen? Nochmal tippen'}});
+ui.addEventListener('change',e=>{if(e.target.id==='free'){save.free=e.target.checked;store();menu()}});
+$('#pause').onclick=pause;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+const point=e=>{if(G&&state==='play'&&(e.pointerType==='mouse'||e.buttons||e.type==='pointerdown'))G.aim=e.clientX};
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);point(e)});
+cv.addEventListener('pointermove',point);
+addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='p')return state==='pause'?resume():pause();keys[e.key]=true;if(state==='play'&&e.key.startsWith('Arrow'))e.preventDefault()});
+addEventListener('keyup',e=>{keys[e.key]=false});
+
+/* ===== Ablauf ===== */
+const update=dt=>{
+  const dir=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0);
+  if(dir)G.aim=G.ship+dir*90;
+  G.aim=Math.max(36,Math.min(W-36,G.aim));
+  const step=Math.max(520,W*.9)*dt;G.ship+=Math.max(-step,Math.min(step,G.aim-G.ship));
+  G.flash=Math.max(0,G.flash-dt);if(G.msg&&(G.msg.t-=dt)<=0)G.msg=null;
+  G.parts.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.t-=dt});G.parts=G.parts.filter(p=>p.t>0);
+  if(G.intro>0){G.intro-=dt;G.spawn=0;return}
+  const v=(H+radius()*2)/LEVELS[G.l].fall*save.tempo*speedUp();
+  G.spawn-=v*dt;if(G.spawn<=0){spawn();G.spawn=Math.max(radius()*2.7,H*.36)}
+  const sy=shipY();
+  for(const o of G.rocks){o.y+=v*dt;o.rot+=o.spin*dt;
+    /* richtige Meteoriten sind leichter zu treffen, falsche verzeihen Streifschüsse */
+    if(!o.done&&Math.hypot(o.x-G.ship,o.y-sy)<o.r*(o.good?.95:.72)+14){o.done=true;const task=G.task;hit(o);if(state!=='play'||G.task!==task)break}
+    if(!o.done&&o.good&&o.y>sy+o.r){o.done=true;G.combo=0;G.misses++;G.retry=o.f;G.msg={t:1.4,text:`Verpasst: ${o.f.text} kommt wieder`,col:'#ffd166'}}}
+  G.rocks=G.rocks.filter(o=>!(o.done&&o.y<=sy+o.r*.9)&&o.y<H+o.r)};
+const fit=(text,max,size)=>{x.font=`800 ${size}px "Segoe UI",system-ui,sans-serif`;const w=x.measureText(text).width;if(w>max){size*=max/w;x.font=`800 ${size}px "Segoe UI",system-ui,sans-serif`}return size};
+const label=(text,px,py,max,size,col='#fff')=>{fit(text,max,size);x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';x.lineWidth=5;x.strokeStyle='#0a0d1c';x.strokeText(text,px,py);x.fillStyle=col;x.fillText(text,px,py)};
+const drawRock=o=>{x.save();x.translate(o.x,o.y);x.rotate(o.rot);const g=x.createRadialGradient(-o.r*.35,-o.r*.4,o.r*.1,0,0,o.r);g.addColorStop(0,'#a08b7d');g.addColorStop(1,'#42342f');
+  x.fillStyle=g;x.beginPath();o.shape.forEach((s,i)=>{const a=i/12*6.283;x[i?'lineTo':'moveTo'](Math.cos(a)*o.r*s,Math.sin(a)*o.r*s)});x.closePath();x.fill();x.strokeStyle='#c4ad9c';x.lineWidth=1.5;x.stroke();
+  x.fillStyle='#0003';[[.45,.45,.18],[-.5,.4,.12],[.3,-.55,.1]].forEach(([a,b,c])=>{x.beginPath();x.arc(a*o.r,b*o.r,c*o.r,0,7);x.fill()});x.restore();
+  const parts=o.f.mix?o.f.text.match(/^(.+? \S+) (.+)$/).slice(1):[o.f.text];
+  parts.forEach((t,i)=>label(t,o.x,o.y+(i-(parts.length-1)/2)*o.r*.42,o.r*1.75,o.r*.45))};
+const drawShip=(px,py,t)=>{x.save();x.translate(px,py);const fl=14+Math.sin(t/45)*5;
+  x.fillStyle='#ff9f1c';x.beginPath();x.moveTo(-11,26);x.lineTo(0,30+fl);x.lineTo(11,26);x.fill();
+  x.fillStyle='#4a6cf7';x.beginPath();x.moveTo(-12,0);x.lineTo(-36,28);x.lineTo(-10,22);x.moveTo(12,0);x.lineTo(36,28);x.lineTo(10,22);x.fill();
+  x.fillStyle='#e8edff';x.beginPath();x.moveTo(0,-36);x.bezierCurveTo(20,-16,18,12,12,28);x.lineTo(-12,28);x.bezierCurveTo(-18,12,-20,-16,0,-36);x.fill();
+  x.fillStyle='#7ee8ff';x.beginPath();x.ellipse(0,-8,7,11,0,0,7);x.fill();x.restore();
+  const text=G.task.target.text;fit(text,Math.min(300,W-20),24);const w=x.measureText(text).width+28,bx=Math.max(w/2+4,Math.min(W-w/2-4,px)),by=py+62;
+  x.fillStyle='#7ee8ff';x.beginPath();x.rect(bx-w/2,by-19,w,38);x.fill();x.fillStyle='#04202b';x.textAlign='center';x.textBaseline='middle';x.fillText(text,bx,by+1)};
+const frame=t=>{const dt=Math.min(.05,(t-last)/1000||0);last=t;
+  if(state==='play')update(dt);
+  x.fillStyle='#070b1a';x.fillRect(0,0,W,H);
+  const neb=x.createRadialGradient(W*.8,H*.25,0,W*.8,H*.25,Math.max(W,H)*.6);neb.addColorStop(0,'#2b1f5c88');neb.addColorStop(1,'#070b1a00');x.fillStyle=neb;x.fillRect(0,0,W,H);
+  const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  for(const s of stars){if(!still&&state!=='pause'&&state!=='explain')s.y=(s.y+(12+s.z*70)*dt)%H;x.globalAlpha=.25+s.z*.7;x.fillStyle='#fff';x.fillRect(s.x,s.y,1+s.z*1.6,1+s.z*1.6)}x.globalAlpha=1;
+  if(G){G.rocks.forEach(o=>{if(!o.done)drawRock(o)});
+    G.parts.forEach(p=>{x.globalAlpha=Math.max(0,p.t/.7);x.fillStyle=p.col;x.fillRect(p.x-3,p.y-3,6,6)});x.globalAlpha=1;
+    drawShip(G.ship,shipY(),t);
+    label(`Gesucht: ${G.task.target.text}`,W/2,82,W-24,24,'#7ee8ff');
+    if(G.intro>0&&state==='play'){label('Neue Länge',W/2,H*.34,W-30,24,'#a9b4dc');label(G.task.target.text,W/2,H*.34+52,W-30,52)}
+    if(G.msg)label(G.msg.text,W/2,118,W-24,21,G.msg.col);
+    if(G.flash>0){x.fillStyle=`rgba(255,60,60,${G.flash*.7})`;x.fillRect(0,0,W,H)}}
+  requestAnimationFrame(frame)};
+resize();menu();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
