@@ -124,7 +124,7 @@ const GOAL=12;
 
 /* ===== Speicher & Ton ===== */
 const KEY='raumflug-v1';
-const save={medal:[0,0,0,0,0],best:0,sound:true,free:false,tempo:1,mode:'shoot'};
+const save={medal:[0,0,0,0,0],best:0,sound:true,free:false,tempo:1};
 try{Object.assign(save,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
 const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
 let ac;const beep=(fs,type='sine')=>{if(!save.sound)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();fs.forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.08;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.18);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.2)})}catch(e){}};
@@ -147,48 +147,10 @@ const newItem=()=>{let t,k=0;do{t=LEVELS[G.l].gen(G.count)}while(t.target.text==
 const spawn=y=>{const item=G.retry.shift()||newItem(),list=[item.f];
   for(let k=0;list.length<3&&k<80;k++){const w=wrongFor(item.task);if(!list.some(f=>f.text===w.text))list.push(w)}
   const free=shuf([...Array(lanes()).keys()]);
-  G.waves.push({...item,y,done:false,rocks:list.map((f,i)=>({lane:free[i],f,good:i===0,gone:false,rot:Math.random()*6,spin:(Math.random()-.5)*.5,shape:Array.from({length:12},()=>.88+Math.random()*.17)}))})};
+  G.waves.push({...item,y,done:false,rocks:list.map((f,i)=>({lane:free[i],f,good:i===0,gone:false,hue:pick(['rock','rock','ice','lava']),rot:Math.random()*6,spin:(Math.random()-.5)*.5,shape:Array.from({length:12},()=>.88+Math.random()*.17)}))})};
 const active=()=>G.waves.find(w=>!w.done);
-
-/* Abschieß-Modus: Meteoriten treiben verstreut heran. Zu jeder Länge, die noch kommt, ist ein passender
-   Meteorit dabei; gesucht ist immer die älteste. Es passt immer nur genau ein Meteorit am Himmel. */
-const same=(a,b)=>Math.abs(a-b)<1e-4;
-const place=(o,y)=>{const r=radius(),ln=[...Array(lanes()).keys()].map(l=>({l,top:Math.min(1e9,...G.rocks.filter(k=>k.lane===l).map(k=>k.y))}));
-  const room=ln.filter(a=>a.top-r*2.15>=y);const a=room.length?pick(room):ln.sort((p,q)=>q.top-p.top)[0];
-  G.rocks.push({...o,lane:a.l,y:Math.min(y,a.top-r*2.15),rot:Math.random()*6,spin:(Math.random()-.5)*.8,phase:Math.random()*6,size:.86+Math.random()*.14,hue:pick(['rock','rock','ice','lava']),shape:Array.from({length:12},()=>.86+Math.random()*.19)})};
-const group=y=>{let item=G.retry.shift();
-  if(!item)for(let i=0;i<30;i++){item=newItem();const m=item.task.target.mm;if(!G.rocks.some(o=>!o.dead&&same(o.f.mm,m))&&!G.pend.some(p=>same(p.task.target.mm,m)))break}
-  item.gold=!item.misses&&G.count%6===0;G.pend.push(item);
-  const list=[{f:item.f,owner:item,gold:item.gold}],extra=Math.random()<.75?1:2;
-  for(let i=0;i<40&&list.length<=extra;i++){const w=wrongFor(item.task);
-    if(!list.some(o=>o.f.text===w.text)&&!G.pend.some(p=>same(p.task.target.mm,w.mm))&&!G.rocks.some(o=>o.f.text===w.text))list.push({f:w})}
-  shuf(list).forEach((o,i)=>place(o,y-i*radius()*(.3+Math.random()*.9)))};
-const shoot=o=>{if(G.ending>0||G.lock>0||o.dead)return;const px=rockX(o),T=G.pend[0].task.target,item=G.pend[0];
-  G.aim=px;G.beams.push({x:px,y:o.y,t:.18});
-  if(same(o.f.mm,T.mm)){G.pend.shift();o.gone=o.dead=true;G.hits++;G.combo++;
-    let p=item.misses?Math.max(20,100-item.misses*30):100+Math.min(G.combo-1,10)*20;if(o.gold)p*=2;G.score+=p;
-    burst(px,o.y,o.gold?'#ffd84d':'#7dffa8',o.gold?60:30);G.rings.push({x:px,y:o.y,t:0});G.floats.push({x:px,y:o.y,t:1.1,text:`+${p}`,col:o.gold?'#ffd84d':'#7dffa8'});
-    beep([620+Math.min(G.combo,8)*45,930+Math.min(G.combo,8)*60]);G.banner={t:1.8,text:`${T.text} = ${o.f.text}`,col:'#7dffa8'};
-    if(G.combo%5===0){G.slow=5;G.floats.push({x:W/2,y:H*.45,t:1.8,text:'Serie! Zeitlupe',col:'#7ee8ff'})}
-    reward()}
-  else{o.dead=true;G.lock=.7;const truth=truthFor(T,o.f);wrong(T,o.f,truth,px,o.y)}
-  hud()};
-const rockX=o=>laneX(o.lane)+Math.sin(o.phase)*Math.min(14,W*.02);
-const updateShoot=(dt,v)=>{const sy=shipY(),r=radius();G.lock=Math.max(0,G.lock-dt);G.slow=Math.max(0,G.slow-dt);
-  /* ist der gesuchte Meteorit noch nicht im Bild, zieht alles schneller heran: schnelle Schützen müssen nicht warten */
-  const need=G.pend[0]&&G.rocks.find(o=>o.owner===G.pend[0]);
-  const s=v*(need&&need.y<Math.min(240,H*.34)?4.5:G.slow>0?.45:1);
-  G.rocks.forEach(o=>{o.y+=s*dt;o.rot+=o.spin*dt;o.phase+=dt*1.3});
-  if(G.ending>0)return;
-  for(const o of G.rocks)if(o.owner&&!o.dead&&o.y>sy-r*.4){const i=G.pend.indexOf(o.owner);o.dead=true;if(i<0)continue;
-    G.pend.splice(i,1);G.combo=0;G.retry.push({task:o.owner.task,f:o.owner.f,misses:o.owner.misses+1});
-    G.banner={t:1.8,text:`Verpasst: ${o.owner.task.target.text} = ${o.f.text}`,sub:'kommt wieder',col:'#ffd166'};beep([300])}
-  G.rocks=G.rocks.filter(o=>o.y<H+r&&!o.gone);
-  G.wait-=s*dt;const top=Math.min(H,...G.rocks.map(o=>o.y));
-  if(G.pend.length<2||(G.wait<=0&&G.pend.length<3&&top>-r)){group(-r);G.wait=H*.36}};
-const start=l=>{G={l,mode:save.mode,pend:[],rocks:[],beams:[],wait:0,slow:0,lock:0,shield:3,score:0,hits:0,combo:0,count:0,prev:'',ship:0,aim:0,tilt:0,waves:[],retry:[],parts:[],rings:[],floats:[],banner:null,flash:0,pulse:1,ending:0,won:false,mist:[],target:null};
-  resize();G.ship=G.aim=W/2;
-  if(G.mode==='shoot'){[.4,.16,-.1].forEach(f=>group(H*f));G.target=G.pend[0].task.target}else{spawn(H*.08);G.target=active().task.target}state='play';ui.hidden=true;$('#hud').hidden=false;hud();beep([330,440,660])};
+const start=l=>{G={l,shield:3,score:0,hits:0,combo:0,count:0,prev:'',ship:0,aim:0,tilt:0,waves:[],retry:[],parts:[],rings:[],floats:[],banner:null,flash:0,pulse:1,ending:0,won:false,mist:[],target:null};
+  resize();G.ship=G.aim=W/2;spawn(H*.08);G.target=active().task.target;state='play';ui.hidden=true;$('#hud').hidden=false;hud();beep([330,440,660])};
 const hud=()=>{const L=LEVELS[G.l];$('#lv').textContent=L.endless?`∞ ${G.hits} Treffer`:`Level ${G.l+1} · ${G.hits}/${GOAL}`;$('#shield').textContent='◆'.repeat(G.shield)+'◇'.repeat(3-G.shield);$('#score').textContent=n(G.score)+' P'};
 const speedUp=()=>LEVELS[G.l].endless?1+Math.min(.8,G.hits*.018):1+Math.min(G.hits,GOAL)*.01;
 const burst=(px,py,col,num=26)=>{for(let i=0;i<num;i++){const a=Math.random()*6.3,s=60+Math.random()*280;G.parts.push({x:px,y:py,vx:Math.cos(a)*s,vy:Math.sin(a)*s,t:.7,s:3+Math.random()*5,col})}};
@@ -198,16 +160,14 @@ const resolve=(wave,rock)=>{wave.done=true;const px=laneX(rock.lane),T=wave.task
   if(rock.good){G.hits++;G.combo++;const p=wave.misses?Math.max(20,100-wave.misses*30):100+Math.min(G.combo-1,10)*20;G.score+=p;
     burst(px,wave.y,'#7dffa8');G.rings.push({x:px,y:wave.y,t:0});G.floats.push({x:px,y:wave.y-20,t:1.1,text:`+${p}`,col:'#7dffa8'});
     beep([620+Math.min(G.combo,8)*45,930+Math.min(G.combo,8)*60]);G.banner={t:1.8,text:`${T.text} = ${rock.f.text}`,col:'#7dffa8'};
-    reward()}
-  else wrong(T,rock.f,truthFor(T,rock.f),px,wave.y);
+    const L=LEVELS[G.l];
+    if(L.endless&&G.hits%12===0&&G.shield<3){G.shield++;G.floats.push({x:W/2,y:H*.4,t:1.8,text:'Schild repariert ◆',col:'#7ee8ff'})}
+    if(!L.endless&&G.hits>=GOAL){G.ending=1.1;G.won=true}}
+  else{G.shield--;G.combo=0;G.flash=.45;burst(px,wave.y,'#ff6b6b',40);beep([200,140],'sawtooth');
+    const truth=truthFor(T,rock.f);G.mist.push(`${T.text} = ${truth}, nicht ${rock.f.text}`);
+    G.banner={t:3.8,text:`${T.text} = ${truth}`,sub:`nicht ${rock.f.text}`,col:'#ff8a8a'};
+    if(!G.shield){G.ending=2.2;G.won=false}}
   hud()};
-const reward=()=>{const L=LEVELS[G.l];
-  if(L.endless&&G.hits%12===0&&G.shield<3){G.shield++;G.floats.push({x:W/2,y:H*.4,t:1.8,text:'Schild repariert ◆',col:'#7ee8ff'})}
-  if(!L.endless&&G.hits>=GOAL){G.ending=1.1;G.won=true}};
-const wrong=(T,f,truth,px,py)=>{G.shield--;G.combo=0;G.flash=.45;burst(px,py,'#ff6b6b',40);beep([200,140],'sawtooth');
-  G.mist.push(`${T.text} = ${truth}, nicht ${f.text}`);
-  G.banner={t:3.8,text:`${T.text} = ${truth}`,sub:`nicht ${f.text} · noch ${G.shield} ${G.shield===1?'Schild':'Schilde'}`,col:'#ff8a8a'};
-  if(!G.shield){G.ending=2.2;G.won=false}};
 const miss=wave=>{wave.done=true;G.combo=0;const f=wave.rocks.find(r=>r.good).f;G.retry.push({task:wave.task,misses:wave.misses+1,f});
   G.banner={t:1.8,text:`Verpasst: ${wave.task.target.text} = ${f.text}`,sub:'kommt wieder',col:'#ffd166'};beep([300])};
 const overlay=html=>{ui.className='screen dim';ui.innerHTML=`<div class="box">${html}</div>`;ui.hidden=false;const b=ui.querySelector('.go');if(b)setTimeout(()=>{if(b.isConnected)b.focus()},600)};
@@ -217,12 +177,11 @@ const finish=won=>{state='end';const l=G.l,L=LEVELS[l];let head,body;
   else if(won){save.medal[l]=Math.max(save.medal[l],G.shield);head=`${L.name} geschafft!`;body=`<p><b>${['','Bronze','Silber','Gold'][G.shield]}</b> · ${n(G.score)} Punkte</p>`;beep([523,659,784,1047])}
   else{head='3 Fehler – Level wiederholen';body=`<p>Du hattest ${G.hits} von ${GOAL} richtigen Meteoriten.</p>`}
   store();overlay(`<h2>${head}</h2>${body}${G.mist.length?`<p>Das waren deine Fehler:</p><ul>${G.mist.slice(-6).map(m=>`<li>${m}</li>`).join('')}</ul>`:'<p class="good">Ohne einen Fehler!</p>'}
-  ${won&&l<5?'<button class="go" id="nextlv">Nächstes Level</button>':`<button class="go" id="again">${won||L.endless?'Nochmal spielen':'Level wiederholen'}</button>`}<div class="row">${won&&l<5?'<button class="btn" id="again">Nochmal</button>':''}<button class="btn" id="menu">Übersicht</button></div>`)};
+  ${won&&l<5?'<button class="go" id="nextlv">Nächstes Level</button>':`<button class="go" id="again">${won||L.endless?'Nochmal fliegen':'Level wiederholen'}</button>`}<div class="row">${won&&l<5?'<button class="btn" id="again">Nochmal</button>':''}<button class="btn" id="menu">Übersicht</button></div>`)};
 const menu=()=>{state='menu';G=null;$('#hud').hidden=true;ui.className='screen';ui.hidden=false;
   const open=i=>i===0||save.free||save.medal[i-1]>0;
   ui.innerHTML=`<div class="box"><h1>Raumflug</h1><p class="sub">Längenmaße umrechnen</p>
-  <p>Auf deinem Raumschiff steht eine Länge. ${save.mode==='shoot'?'<b class="good">Tippe den Meteoriten an, der gleich lang ist</b>, und dein Schiff schießt ihn ab. Goldene Meteoriten zählen doppelt, 5 Treffer in Serie bringen Zeitlupe.':'<b class="good">Flieg durch den Meteoriten, der gleich lang ist.</b> Steuern mit Finger, Maus oder Pfeiltasten.'}<br><b>Beim 3. Fehler musst du das Level wiederholen.</b></p>
-  <div class="row" style="margin-top:12px">${[['shoot','Abschießen'],['fly','Durchfliegen']].map(([v,t])=>`<button class="btn${save.mode===v?' on':''}" data-m="${v}">${t}</button>`).join('')}</div>
+  <p>Auf deinem Raumschiff steht eine Länge. Flieg durch den Meteoriten, der <b class="good">gleich lang</b> ist. Sofort danach zeigt dein Schiff die nächste Länge. Verpasste kommen wieder, bringen aber weniger Punkte. <b>Beim 3. Fehler musst du das Level wiederholen.</b><br>Steuern: mit dem Finger oder der Maus ziehen, oder mit den Pfeiltasten.</p>
   <div class="list">${LEVELS.map((L,i)=>`<button class="lvl" data-l="${i}" ${open(i)?'':'disabled'}><span class="no">${L.endless?'∞':i+1}</span><span><b>${L.name}</b><small>${L.desc}</small></span>${L.endless?`<em>Rekord ${n(save.best)}</em>`:`<em class="m${save.medal[i]}">${['offen','Bronze','Silber','Gold'][save.medal[i]]}</em>`}</button>`).join('')}</div>
   <div class="row"><span>Tempo:</span>${[[.75,'gemütlich'],[1,'normal'],[1.35,'schnell']].map(([v,t])=>`<button class="btn${save.tempo===v?' on':''}" data-t="${v}">${t}</button>`).join('')}<button class="btn" id="snd">${save.sound?'Ton an':'Ton aus'}</button></div>
   <label><input type="checkbox" id="free" ${save.free?'checked':''}> Alle Level freischalten (Lehrkraft)</label><div class="row"><button class="btn" id="reset">Fortschritt löschen</button></div></div>`};
@@ -230,7 +189,6 @@ const pause=()=>{if(state!=='play')return;state='pause';overlay('<h2>Pause</h2><
 
 ui.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
   if(b.dataset.l)return start(+b.dataset.l);
-  if(b.dataset.m){save.mode=b.dataset.m;store();return menu()}
   if(b.dataset.t){save.tempo=+b.dataset.t;store();return menu()}
   if(b.id==='snd'){save.sound=!save.sound;store();return menu()}
   if(b.id==='resume')return resume();
@@ -242,16 +200,14 @@ ui.addEventListener('change',e=>{if(e.target.id==='free'){save.free=e.target.che
 $('#pause').onclick=pause;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 const point=e=>{if(G&&state==='play'&&(e.pointerType==='mouse'||e.buttons||e.type==='pointerdown'))G.aim=e.clientX};
-cv.addEventListener('pointerdown',e=>{if(G&&state==='play'&&G.mode==='shoot'){const r=radius(),d=o=>Math.hypot(rockX(o)-e.clientX,o.y-e.clientY);
-    const o=G.rocks.filter(o=>!o.dead&&d(o)<r*o.size+12).sort((a,b)=>d(a)-d(b))[0];if(o)shoot(o);return}
-  cv.setPointerCapture(e.pointerId);point(e)});
-cv.addEventListener('pointermove',e=>{if(G&&G.mode!=='shoot')point(e)});
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);point(e)});
+cv.addEventListener('pointermove',point);
 addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='p')return state==='pause'?resume():pause();keys[e.key]=true;if(state==='play'&&e.key.startsWith('Arrow'))e.preventDefault()});
 addEventListener('keyup',e=>{keys[e.key]=false});
 
 /* ===== Ablauf ===== */
 const update=dt=>{
-  const dir=G.mode==='shoot'?0:(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0);
+  const dir=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0);
   if(dir)G.aim=G.ship+dir*110;
   G.aim=Math.max(36,Math.min(W-36,G.aim));
   const move=(G.aim-G.ship)*Math.min(1,dt*13);G.ship+=move;
@@ -261,9 +217,6 @@ const update=dt=>{
   G.rings.forEach(r=>r.t+=dt);G.rings=G.rings.filter(r=>r.t<.5);
   G.floats.forEach(f=>{f.y-=50*dt;f.t-=dt});G.floats=G.floats.filter(f=>f.t>0);
   const r=radius(),sy=shipY(),v=(H+r*2)/LEVELS[G.l].fall*save.tempo*speedUp(),gap=Math.max(r*3.2,H*.6);
-  if(G.mode==='shoot'){updateShoot(dt,v*.62);G.beams.forEach(b=>b.t-=dt);G.beams=G.beams.filter(b=>b.t>0);
-    if(G.ending>0){G.ending-=dt;if(G.ending<=0)finish(G.won);return}
-    const p=G.pend[0];if(p&&p.task.target!==G.target){G.target=p.task.target;G.pulse=1}return}
   G.waves.forEach(w=>{w.y+=v*dt;w.rocks.forEach(o=>o.rot+=o.spin*dt)});
   G.waves=G.waves.filter(w=>w.y<H+r*1.3);
   if(G.ending>0){G.ending-=dt;if(G.ending<=0)finish(G.won);return}
@@ -278,11 +231,10 @@ const update=dt=>{
 const font=s=>`800 ${s}px "Segoe UI",system-ui,-apple-system,sans-serif`;
 const fit=(text,max,size)=>{x.font=font(size);const w=x.measureText(text).width;if(w>max){size*=max/w;x.font=font(size)}return size};
 const label=(text,px,py,max,size,col='#fff')=>{fit(text,max,size);x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';x.lineWidth=5;x.strokeStyle='#0a0d1c';x.strokeText(text,px,py);x.fillStyle=col;x.fillText(text,px,py)};
-const SKIN={rock:['#a08b7d','#42342f','#c4ad9c'],ice:['#8fb8d6','#243f5c','#b9dcf5'],lava:['#b57a68','#4a1f22','#f0a184'],gold:['#ffe58a','#8a5d00','#fff3c0']};
-const drawRock=(px,py,o,r,alpha)=>{const c=SKIN[o.gold?'gold':o.hue||'rock'];x.save();x.globalAlpha=alpha;x.translate(px,py);x.save();x.rotate(o.rot);
-  if(o.gold){x.shadowColor='#ffd84d';x.shadowBlur=26}
+const SKIN={rock:['#a08b7d','#42342f','#c4ad9c'],ice:['#8fb8d6','#243f5c','#b9dcf5'],lava:['#b57a68','#4a1f22','#f0a184']};
+const drawRock=(w,o,r)=>{const px=laneX(o.lane),py=w.y,c=SKIN[o.hue];x.save();x.globalAlpha=w.done?.28:1;x.translate(px,py);x.save();x.rotate(o.rot);
   const g=x.createRadialGradient(-r*.35,-r*.4,r*.1,0,0,r);g.addColorStop(0,c[0]);g.addColorStop(1,c[1]);
-  x.fillStyle=g;x.beginPath();o.shape.forEach((s,i)=>{const a=i/12*6.283;x[i?'lineTo':'moveTo'](Math.cos(a)*r*s,Math.sin(a)*r*s)});x.closePath();x.fill();x.shadowBlur=0;x.strokeStyle=c[2];x.lineWidth=1.5;x.stroke();
+  x.fillStyle=g;x.beginPath();o.shape.forEach((s,i)=>{const a=i/12*6.283;x[i?'lineTo':'moveTo'](Math.cos(a)*r*s,Math.sin(a)*r*s)});x.closePath();x.fill();x.strokeStyle=c[2];x.lineWidth=1.5;x.stroke();
   x.fillStyle='#0003';[[.45,.45,.18],[-.5,.4,.12],[.3,-.55,.1]].forEach(([a,b,c])=>{x.beginPath();x.arc(a*r,b*r,c*r,0,7);x.fill()});x.restore();
   const parts=o.f.mix?o.f.text.match(/^(.+? \S+) (.+)$/).slice(1):[o.f.text];
   parts.forEach((t,i)=>label(t,0,(i-(parts.length-1)/2)*r*.42,r*1.75,r*.45));x.restore()};
@@ -301,17 +253,14 @@ const frame=t=>{const dt=Math.min(.05,(t-last)/1000||0);last=t;
   const neb=x.createRadialGradient(W*.8,H*.25,0,W*.8,H*.25,Math.max(W,H)*.6);const SKY=['#2b1f5c','#0f4a5c','#5c3a1f','#4c1f5c','#5c1f33','#1f5c42'],tone=SKY[G?G.l:0];neb.addColorStop(0,tone+'99');neb.addColorStop(1,'#070b1a00');x.fillStyle=neb;x.fillRect(0,0,W,H);
   const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
   for(const s of stars){if(!still&&state!=='pause')s.y=(s.y+(20+s.z*130)*dt)%H;x.globalAlpha=.25+s.z*.7;x.fillStyle='#fff';x.fillRect(s.x,s.y,1+s.z,1+s.z*(still?1:5))}x.globalAlpha=1;
-  if(G){const r=radius();
-    const py=H*.3+((t/260+G.l*190)%(H*1.4))-H*.2,pr=Math.min(W,H)*.2,pg=x.createRadialGradient(W*.12-pr*.4,py-pr*.4,pr*.1,W*.12,py,pr);pg.addColorStop(0,tone);pg.addColorStop(1,'#070b1a');
+  if(G){const r=radius(),py=H*.3+((t/260+G.l*190)%(H*1.4))-H*.2,pr=Math.min(W,H)*.2,pg=x.createRadialGradient(W*.12-pr*.4,py-pr*.4,pr*.1,W*.12,py,pr);pg.addColorStop(0,tone);pg.addColorStop(1,'#070b1a');
     x.globalAlpha=.8;x.fillStyle=pg;x.beginPath();x.arc(W*.12,py,pr,0,7);x.fill();if(G.l%2){x.strokeStyle='#ffffff2e';x.lineWidth=7;x.beginPath();x.ellipse(W*.12,py,pr*1.6,pr*.34,-.35,0,7);x.stroke()}x.globalAlpha=1;
-    if(G.mode==='shoot'){G.rocks.forEach(o=>{if(!o.gone)drawRock(rockX(o),o.y,o,r*o.size,o.dead?.28:1)});
-      G.beams.forEach(b=>{x.strokeStyle=`rgba(126,232,255,${b.t*5})`;x.lineWidth=7;x.beginPath();x.moveTo(G.ship,shipY()-34);x.lineTo(b.x,b.y);x.stroke()})}
-    else G.waves.forEach(w=>w.rocks.forEach(o=>{if(!o.gone)drawRock(laneX(o.lane),w.y,o,r,w.done?.28:1)}));
+    G.waves.forEach(w=>w.rocks.forEach(o=>{if(!o.gone)drawRock(w,o,r)}));
     G.rings.forEach(g=>{x.strokeStyle=`rgba(125,255,168,${1-g.t*2})`;x.lineWidth=6;x.beginPath();x.arc(g.x,g.y,30+g.t*280,0,7);x.stroke()});
     G.parts.forEach(p=>{x.globalAlpha=Math.max(0,p.t/.7);x.fillStyle=p.col;x.beginPath();x.arc(p.x,p.y,p.s/2,0,7);x.fill()});x.globalAlpha=1;
     drawShip(G.ship,shipY(),t);
     x.fillStyle='#070b1ad0';x.fillRect(0,62,W,G.banner?(G.banner.sub?112:86):46);
-    const next=G.mode==='shoot'?G.pend[1]:G.waves.filter(w=>!w.done)[1];
+    const next=G.waves.filter(w=>!w.done)[1];
     label(`Gesucht: ${G.target.text}`,W/2,85,W-24,26,'#7ee8ff');
     if(G.banner){label(G.banner.text,W/2,125,W-24,22,G.banner.col);if(G.banner.sub)label(G.banner.sub,W/2,153,W-24,18,G.banner.col)}
     if(next&&H>560)label(`danach: ${next.task.target.text}`,W/2,G.banner?(G.banner.sub?192:166):126,W-24,16,'#a9b4dc');
