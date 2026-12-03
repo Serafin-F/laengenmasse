@@ -114,7 +114,7 @@ const LEVELS=[
   {name:'Nebelfeld',desc:'Kommazahlen',gen:task4,fall:9.5},
   {name:'Sternensturm',desc:'Alle Einheiten gemischt, mit Nullen-Fallen',gen:task5,fall:10.5},
   {name:'Unendliches All',desc:'Alles gemischt, immer schneller, kein Ende',gen:()=>pick([task2,task3,task4,task4,task5,task5])(),fall:9,endless:true}];
-const GOAL=15;
+const GOAL=12;
 
 /* ===== Speicher & Ton ===== */
 const KEY='raumflug-v1';
@@ -135,27 +135,30 @@ const radius=()=>Math.max(46,Math.min(80,W/lanes()*.49,H*.11));
 const shipY=()=>H-Math.max(96,H*.14);
 
 const newTask=()=>{let t,k=0;do{t=LEVELS[G.l].gen(G.hits)}while(G.task&&t.target.text===G.task.target.text&&k++<20);
-  G.task=t;G.need=2;G.retry=null;G.misses=0;G.rocks=[];G.intro=2.4;G.sinceRight=0};
-const start=l=>{G={l,shield:3,score:0,hits:0,combo:0,ship:W/2,aim:W/2,rocks:[],parts:[],mist:[],spawn:0,flash:0,msg:null,task:null,lastLane:-1};
+  G.task=t;G.retry=null;G.misses=0;G.rocks=[];G.intro=G.hits?1.4:2.4;G.empty=0};
+const start=l=>{G={l,shield:3,score:0,hits:0,combo:0,ship:W/2,aim:W/2,rocks:[],parts:[],mist:[],spawn:0,flash:0,msg:null,task:null};
   resize();newTask();state='play';ui.hidden=true;$('#hud').hidden=false;hud();beep([330,440,660])};
 const hud=()=>{const L=LEVELS[G.l];$('#lv').textContent=L.endless?'Level 6 ∞':`Level ${G.l+1} · ${G.hits}/${GOAL}`;$('#shield').textContent='◆'.repeat(G.shield)+'◇'.repeat(3-G.shield);$('#score').textContent=n(G.score)+' P'};
 const speedUp=()=>LEVELS[G.l].endless?1+Math.min(.8,G.hits*.018):1+Math.min(G.hits,GOAL)*.008;
-const spawn=()=>{const r=radius(),ln=lanes();let lane;do{lane=ri(0,ln-1)}while(lane===G.lastLane);G.lastLane=lane;
-  const good=G.retry?G.sinceRight>=1:G.sinceRight>=2||Math.random()<.38;G.sinceRight=good?0:G.sinceRight+1;
-  const f=good?G.retry||pick(G.task.right):wrongFor(G.task);
-  G.rocks.push({x:(lane+.5)*W/ln,y:-r,r,f,good,rot:Math.random()*6,spin:(Math.random()-.5)*.5,shape:Array.from({length:12},()=>.88+Math.random()*.17)})};
+/* eine Welle: mehrere verschiedene Meteoriten nebeneinander, höchstens einer davon passt */
+const spawn=()=>{const r=radius(),ln=lanes();
+  const good=G.empty>=1||Math.random()<.75;G.empty=good?0:G.empty+1;
+  const count=good?3:2,list=good?[G.retry||pick(G.task.right)]:[];
+  for(let k=0;list.length<count&&k<80;k++){const w=wrongFor(G.task);if(!list.some(f=>f.text===w.text))list.push(w)}
+  const free=shuf([...Array(ln).keys()]);
+  list.forEach((f,i)=>G.rocks.push({x:(free[i]+.5)*W/ln,y:-r,r,f,good:good&&i===0,rot:Math.random()*6,spin:(Math.random()-.5)*.5,shape:Array.from({length:12},()=>.88+Math.random()*.17)}))};
 const burst=(px,py,col)=>{for(let i=0;i<26;i++){const a=Math.random()*6.3,s=60+Math.random()*240;G.parts.push({x:px,y:py,vx:Math.cos(a)*s,vy:Math.sin(a)*s,t:.7,col})}};
 const explain=(rock)=>{const T=G.task.target,f=rock.f;
   const lhs=T.text;
   const truth=f.u?`${n(T.mm/U[f.u])} ${f.u}`:(()=>{const [,A,,B]=f.mix,fa=U[A]/U[B],tot=T.mm/U[B];return Number.isInteger(rnd(tot))?`${n(Math.floor(tot/fa))} ${A} ${n(rnd(tot%fa))} ${B}`:`${n(T.mm/U[B])} ${B}`})();
   return {lhs,truth,shown:f.text}};
 const hit=rock=>{
-  if(rock.good){G.hits++;G.combo++;G.need--;const p=G.misses?Math.max(20,100-G.misses*30):100+Math.min(G.combo-1,10)*20;G.misses=0;G.retry=null;G.score+=p;burst(rock.x,rock.y,'#7dffa8');beep([660,990]);
+  if(rock.good){G.hits++;G.combo++;const p=G.misses?Math.max(20,100-G.misses*30):100+Math.min(G.combo-1,10)*20;G.misses=0;G.retry=null;G.score+=p;burst(rock.x,rock.y,'#7dffa8');beep([660,990]);
     G.msg={t:1.3,text:`+${p}  ${rock.f.text} ✓`,col:'#7dffa8'};
     const L=LEVELS[G.l];
     if(L.endless&&G.hits%12===0&&G.shield<3){G.shield++;G.msg={t:1.8,text:'Schild repariert ◆',col:'#7ee8ff'}}
     if(!L.endless&&G.hits>=GOAL){hud();return finish(true)}
-    if(G.need<=0)newTask()}
+    newTask()}
   else{G.shield--;G.combo=0;G.flash=.5;burst(rock.x,rock.y,'#ff6b6b');beep([200,140],'sawtooth');const e=explain(rock);
     G.mist.push(`${e.lhs} = ${e.truth}, nicht ${e.shown}`);state='explain';
     G.rocks=G.rocks.filter(o=>o.y<shipY()-H*.4&&o!==rock);
@@ -172,7 +175,7 @@ const finish=won=>{state='end';const l=G.l,L=LEVELS[l];let head,body;
 const menu=()=>{state='menu';G=null;$('#hud').hidden=true;ui.className='screen';ui.hidden=false;
   const open=i=>i===0||save.free||save.medal[i-1]>0;
   ui.innerHTML=`<div class="box"><h1>Raumflug</h1><p class="sub">Längenmaße umrechnen</p>
-  <p>Auf deinem Raumschiff steht eine Länge. Flieg durch die Meteoriten, die <b class="good">gleich lang</b> sind, und weiche allen anderen aus. Verpasst du einen richtigen, kommt er wieder, bringt aber weniger Punkte. Du hast 3 Schilde.<br>Steuern: mit dem Finger oder der Maus ziehen, oder mit den Pfeiltasten.</p>
+  <p>Auf deinem Raumschiff steht eine Länge. Flieg durch die Meteoriten, die <b class="good">gleich lang</b> sind, und weiche allen anderen aus. Nach jedem Treffer bekommt dein Schiff eine neue Länge. Verpasst du einen richtigen, kommt er wieder, bringt aber weniger Punkte. Du hast 3 Schilde.<br>Steuern: mit dem Finger oder der Maus ziehen, oder mit den Pfeiltasten.</p>
   <div class="list">${LEVELS.map((L,i)=>`<button class="lvl" data-l="${i}" ${open(i)?'':'disabled'}><span class="no">${L.endless?'∞':i+1}</span><span><b>${L.name}</b><small>${L.desc}</small></span>${L.endless?`<em>Rekord ${n(save.best)}</em>`:`<em class="m${save.medal[i]}">${['offen','Bronze','Silber','Gold'][save.medal[i]]}</em>`}</button>`).join('')}</div>
   <div class="row"><span>Tempo:</span>${[[.75,'gemütlich'],[1,'normal'],[1.35,'schnell']].map(([v,t])=>`<button class="btn${save.tempo===v?' on':''}" data-t="${v}">${t}</button>`).join('')}<button class="btn" id="snd">${save.sound?'Ton an':'Ton aus'}</button></div>
   <label><input type="checkbox" id="free" ${save.free?'checked':''}> Alle Level freischalten (Lehrkraft)</label><div class="row"><button class="btn" id="reset">Fortschritt löschen</button></div></div>`};
@@ -207,12 +210,13 @@ const update=dt=>{
   G.parts.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.t-=dt});G.parts=G.parts.filter(p=>p.t>0);
   if(G.intro>0){G.intro-=dt;G.spawn=0;return}
   const v=(H+radius()*2)/LEVELS[G.l].fall*save.tempo*speedUp();
-  G.spawn-=v*dt;if(G.spawn<=0){spawn();G.spawn=Math.max(radius()*2.7,H*.36)}
+  G.spawn-=v*dt;if(G.spawn<=0){spawn();G.spawn=Math.max(radius()*3,H*.46)}
   const sy=shipY();
-  for(const o of G.rocks){o.y+=v*dt;o.rot+=o.spin*dt;
-    /* richtige Meteoriten sind leichter zu treffen, falsche verzeihen Streifschüsse */
-    if(!o.done&&Math.hypot(o.x-G.ship,o.y-sy)<o.r*(o.good?.95:.72)+14){o.done=true;const task=G.task;hit(o);if(state!=='play'||G.task!==task)break}
-    if(!o.done&&o.good&&o.y>sy+o.r){o.done=true;G.combo=0;G.misses++;G.retry=o.f;G.msg={t:1.4,text:`Verpasst: ${o.f.text} kommt wieder`,col:'#ffd166'}}}
+  for(const o of G.rocks){o.y+=v*dt;o.rot+=o.spin*dt}
+  /* richtige Meteoriten sind leichter zu treffen, falsche verzeihen Streifschüsse; bei beiden zählt der richtige */
+  const touch=G.rocks.filter(o=>!o.done&&Math.hypot(o.x-G.ship,o.y-sy)<o.r*(o.good?.95:.72)+14);
+  if(touch.length){const o=touch.find(o=>o.good)||touch[0];o.done=true;hit(o);if(state!=='play')return}
+  for(const o of G.rocks)if(!o.done&&o.good&&o.y>sy+o.r){o.done=true;G.combo=0;G.misses++;G.retry=o.f;G.msg={t:1.4,text:`Verpasst: ${o.f.text} kommt wieder`,col:'#ffd166'}}
   G.rocks=G.rocks.filter(o=>!(o.done&&o.y<=sy+o.r*.9)&&o.y<H+o.r)};
 const fit=(text,max,size)=>{x.font=`800 ${size}px "Segoe UI",system-ui,sans-serif`;const w=x.measureText(text).width;if(w>max){size*=max/w;x.font=`800 ${size}px "Segoe UI",system-ui,sans-serif`}return size};
 const label=(text,px,py,max,size,col='#fff')=>{fit(text,max,size);x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';x.lineWidth=5;x.strokeStyle='#0a0d1c';x.strokeText(text,px,py);x.fillStyle=col;x.fillText(text,px,py)};
